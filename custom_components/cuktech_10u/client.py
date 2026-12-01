@@ -4,10 +4,11 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 import logging
 import secrets
 from time import monotonic
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from bleak import BleakClient
 from bleak.exc import BleakError
@@ -16,9 +17,8 @@ from cryptography.hazmat.primitives import hashes, hmac
 from cryptography.hazmat.primitives.ciphers.aead import AESCCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-from homeassistant.components import bluetooth
-from homeassistant.core import HomeAssistant
-from homeassistant.util.dt import utcnow
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
 
 from .const import FIRMWARE_VERSION_UUID, MIOT_GET_PROPS_BODY, PORT_NAMES, PROPERTY_NAMES, UUIDS
 
@@ -54,7 +54,7 @@ class CuktechUpdate:
     ports: dict[str, PortReading] = field(default_factory=dict)
     properties: dict[str, int] = field(default_factory=dict)
     total_power_w: float = 0.0
-    ts: str = field(default_factory=lambda: utcnow().isoformat())
+    ts: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
 
 
 @dataclass(frozen=True)
@@ -356,6 +356,8 @@ class Cuktech10UClient:
                 backoff = min(backoff * 2, 60)
 
     async def _async_get_ble_device(self) -> Any:
+        from homeassistant.components import bluetooth
+
         ble_device = bluetooth.async_ble_device_from_address(self._hass, self._address, connectable=True)
         if ble_device is not None:
             _LOGGER.info("Found CUKTECH BLE device %s from Home Assistant Bluetooth cache", self._address)

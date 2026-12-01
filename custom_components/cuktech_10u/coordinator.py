@@ -7,6 +7,7 @@ from time import monotonic
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
@@ -39,7 +40,11 @@ class Cuktech10UCoordinator(DataUpdateCoordinator[CuktechUpdate]):
         self.address: str = entry.data[CONF_ADDRESS].upper()
         self.refresh_interval: int = int(entry.options.get(CONF_REFRESH_INTERVAL, DEFAULT_REFRESH_INTERVAL))
         self.connected = False
-        self.firmware_version: str | None = entry.data.get(CONF_FIRMWARE_VERSION)
+        self._device_registry = dr.async_get(hass)
+        device = self._device_registry.async_get_device(identifiers={(DOMAIN, self.address)})
+        self.firmware_version: str | None = (
+            device.sw_version if device and device.sw_version else entry.data.get(CONF_FIRMWARE_VERSION)
+        )
         self._stop_event: asyncio.Event | None = None
         self._task: asyncio.Task[None] | None = None
         self._expected_port_mask: int | None = None
@@ -144,6 +149,9 @@ class Cuktech10UCoordinator(DataUpdateCoordinator[CuktechUpdate]):
 
     @callback
     def _async_handle_firmware_version(self, firmware_version: str) -> None:
+        device = self._device_registry.async_get_device(identifiers={(DOMAIN, self.address)})
+        if device and device.sw_version != firmware_version:
+            self._device_registry.async_update_device(device.id, sw_version=firmware_version)
         if self.firmware_version == firmware_version:
             return
         self.firmware_version = firmware_version
